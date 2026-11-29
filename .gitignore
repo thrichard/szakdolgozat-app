@@ -10,3 +10,4 @@ server/.env
 # Egyéb felesleges fájlok
 dist/
 .DS_Store
+teszt-kepernyokepek/
