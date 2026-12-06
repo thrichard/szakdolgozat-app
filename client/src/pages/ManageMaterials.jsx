@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR, tokenPayload } from '../api';
 
 function ManageMaterials() {
   const [materials, setMaterials] = useState([]);
@@ -15,18 +16,20 @@ function ManageMaterials() {
   const fetchMaterials = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/materials', {
+      const response = await apiFetch('/api/materials', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
       if (response.ok) {
         const data = await response.json();
-        setMaterials(data);
+        // Csak a bejelentkezett oktató saját tananyagai
+        const myId = tokenPayload()?.id;
+        setMaterials(data.filter(m => (m.teacherId?._id || m.teacherId) === myId));
       } else {
         setError('Hiba történt a tananyagok betöltésekor.');
       }
     } catch (err) {
-      setError('Hálózati hiba a csatlakozáskor.');
+      setError(NETWORK_ERROR);
     } finally {
       setLoading(false);
     }
@@ -37,19 +40,21 @@ function ManageMaterials() {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/materials/${materialToDelete._id}`, {
+      const response = await apiFetch(`/api/materials/${materialToDelete._id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
       if (response.ok) {
         setMaterials(materials.filter(m => m._id !== materialToDelete._id));
-        setMaterialToDelete(null);
       } else {
-        alert('Hiba történt a törlés során. Lehet, hogy nincs jogosultságod.');
+        const data = await response.json().catch(() => null);
+        setError(errorMessage(data, 'Hiba történt a törlés során.'));
       }
     } catch (err) {
-      alert('Hálózati hiba a törléskor.');
+      setError(NETWORK_ERROR);
+    } finally {
+      setMaterialToDelete(null);
     }
   };
 
@@ -59,7 +64,7 @@ function ManageMaterials() {
         
         {/* FEJLÉC */}
         <div className="flex justify-between items-center mb-8">
-          <h2 className="text-3xl font-extrabold text-gray-800">Tananyagok Kezelése 📚</h2>
+          <h2 className="text-3xl font-extrabold text-gray-800">Tananyagaim Kezelése 📚</h2>
           <Link to="/teacher" className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg hover:bg-indigo-100 transition shadow-sm">
             ← Vissza
           </Link>

@@ -23,7 +23,7 @@ router.get('/all', auth, async (req, res) => {
     res.json(validResults);
   } catch (err) {
     console.log(err);
-    res.status(500).json({ error: 'Szerverhiba az adatok lekérdezésekor.' });
+    res.status(500).json({ message: 'Szerverhiba az adatok lekérdezésekor.', error: 'Szerverhiba az adatok lekérdezésekor.' });
   }
 });
 
@@ -41,7 +41,7 @@ router.get('/', auth, async (req, res) => {
     res.json(validResults);
   } catch (err) {
     console.log(err);
-    res.status(500).json({ error: 'Szerverhiba.' });
+    res.status(500).json({ message: 'Szerverhiba.', error: 'Szerverhiba.' });
   }
 });
 

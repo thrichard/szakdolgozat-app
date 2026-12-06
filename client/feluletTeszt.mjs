@@ -1,4 +1,5 @@
-// Szakdolgozat Portál – automatikus felületi (E2E) teszt a II. táblázat 17–19. tesztesetéhez
+// Szakdolgozat Portál – automatikus felületi (E2E) teszt a II. táblázat 17–19. tesztesetéhez,
+// valamint a kvízkezelő felület ellenőrzéséhez (21.)
 // Előfeltétel: fut a backend (server: npm start), fut a frontend (client: npm run dev),
 // és az adatbázis fel van töltve a seeder szkriptekkel.
 // Telepítés (egyszer, a client mappában):
@@ -62,6 +63,7 @@ async function main() {
 
   const browser = await chromium.launch({ headless: HEADLESS });
   let quizId = null;
+  let extraQuizId = null;
   let tanarTokenCleanup = null;
   let lastPage = null;
   try {
@@ -129,6 +131,42 @@ async function main() {
     await page.screenshot({ path: SHOTS + '03_dashboard_kviz_utan.png' });
     await desk.close();
 
+    // ---------- 21. Kvízkezelés az oktatói felületen (lista, szerkesztés, törlés) ----------
+    const tctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const tpage = await tctx.newPage();
+    lastPage = tpage;
+    await uiLogin(tpage, tanarEmail);
+    await tpage.waitForURL('**/teacher', { timeout: 10000 });
+    const kezelesCim = `Kezelési tesztkvíz ${ts}`;
+    const modositottCim = `Módosított tesztkvíz ${ts}`;
+    const created2 = await api('POST', '/quizzes', { token: tanarToken, body: {
+      title: kezelesCim, description: 'Kvízkezelés teszt', difficulty: 'easy',
+      questions: [{ questionText: 'Tesztkérdés', options: ['A válasz', 'B válasz'], correctAnswerIndex: 0 }] } });
+    extraQuizId = created2.data?.quiz?._id;
+    await tpage.click('a[href="/manage-quizzes"]');
+    await tpage.locator('h3', { hasText: kezelesCim }).waitFor({ timeout: 10000 });
+    await tpage.click(`a[href="/edit-quiz/${extraQuizId}"]`);
+    const titleInput = tpage.locator('input[placeholder="pl. Programozási Alapok"]');
+    await titleInput.waitFor({ timeout: 10000 });
+    await tpage.waitForFunction(() => document.querySelector('input[placeholder="pl. Programozási Alapok"]')?.value !== '', null, { timeout: 10000 });
+    const loadedTitle = await titleInput.inputValue();
+    await titleInput.fill(modositottCim);
+    await tpage.click('button[type="submit"]');
+    await tpage.waitForURL('**/manage-quizzes', { timeout: 10000 });
+    const editedTitle = tpage.locator('h3', { hasText: modositottCim });
+    await editedTitle.waitFor({ timeout: 10000 });
+    await tpage.screenshot({ path: SHOTS + '07_kvizeim_kezelese.png' });
+    const card = editedTitle.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    await card.locator('button', { hasText: 'Törlés' }).click();
+    await tpage.locator('button', { hasText: 'Igen, törlöm' }).click();
+    await editedTitle.waitFor({ state: 'detached', timeout: 10000 });
+    const afterDelete = await api('GET', `/quizzes/${extraQuizId}`, { token: tanarToken });
+    if (afterDelete.status === 404) extraQuizId = null;
+    record(21, 'Kvízkezelés az oktatói felületen (új)', 'A kvíz listázható, szerkeszthető és törölhető',
+      `betöltött cím: ${loadedTitle === kezelesCim ? 'helyes' : 'hibás'}, módosítás mentve, törlés után: ${afterDelete.status}`,
+      loadedTitle === kezelesCim && afterDelete.status === 404);
+    await tctx.close();
+
     // ---------- 19. Reszponzív megjelenés mobilnézetben ----------
     const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const mp = await mob.newPage();
@@ -153,6 +191,7 @@ async function main() {
   } finally {
     await browser.close();
     if (quizId && tanarTokenCleanup) await api('DELETE', `/quizzes/${quizId}`, { token: tanarTokenCleanup });
+    if (extraQuizId && tanarTokenCleanup) await api('DELETE', `/quizzes/${extraQuizId}`, { token: tanarTokenCleanup });
   }
   if (process.exitCode) return;
 

@@ -26,8 +26,11 @@ router.post('/', authMiddleware, async (req, res) => {
     const savedMaterial = await newMaterial.save();
     res.status(201).json({ message: 'Tananyag sikeresen feltöltve.', material: savedMaterial });
   } catch (error) {
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ message: 'Hiányzó vagy érvénytelen adatok (cím, leírás, tantárgy és hét megadása kötelező).' });
+    }
     console.error("Hiba a feltöltésnél:", error);
-    res.status(500).json({ error: 'Szerverhiba a feltöltés során.' });
+    res.status(500).json({ message: 'Szerverhiba a feltöltés során.', error: 'Szerverhiba a feltöltés során.' });
   }
 });
 
@@ -40,7 +43,7 @@ router.get('/', authMiddleware, async (req, res) => {
     
     res.status(200).json(materials);
   } catch (error) {
-    res.status(500).json({ error: 'Szerverhiba az adatok lekérdezésekor.' });
+    res.status(500).json({ message: 'Szerverhiba az adatok lekérdezésekor.', error: 'Szerverhiba az adatok lekérdezésekor.' });
   }
 });
 
@@ -53,7 +56,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
     }
     res.status(200).json(material);
   } catch (error) {
-    res.status(500).json({ error: 'Szerverhiba a tananyag lekérdezésekor.' });
+    res.status(500).json({ message: 'Szerverhiba a tananyag lekérdezésekor.', error: 'Szerverhiba a tananyag lekérdezésekor.' });
   }
 });
 
@@ -82,8 +85,11 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
     res.json({ message: 'Tananyag sikeresen frissítve.', material });
   } catch (error) {
+    if (error.name === 'ValidationError' || error.name === 'CastError') {
+      return res.status(400).json({ message: 'Érvénytelen adatok (a hét 1 és 14 közötti szám lehet).' });
+    }
     console.error("Módosítási hiba:", error);
-    res.status(500).json({ error: 'Szerverhiba a módosítás során.' });
+    res.status(500).json({ message: 'Szerverhiba a módosítás során.', error: 'Szerverhiba a módosítás során.' });
   }
 });
 
@@ -100,7 +106,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     await Material.findByIdAndDelete(req.params.id);
     res.json({ message: 'Tananyag sikeresen törölve.' });
   } catch (error) {
-    res.status(500).json({ error: 'Szerverhiba a törlés során.' });
+    res.status(500).json({ message: 'Szerverhiba a törlés során.', error: 'Szerverhiba a törlés során.' });
   }
 });
 

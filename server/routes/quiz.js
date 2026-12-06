@@ -6,6 +6,20 @@ const Result = require('../models/Result');
 const User = require('../models/User');
 const authMiddleware = require('../middleware/auth');
 
+// Kvíz alapadatainak ellenőrzése létrehozáskor és módosításkor
+function validateQuiz(title, questions) {
+  if (!title || !String(title).trim()) return 'A kvíz címe kötelező.';
+  if (!Array.isArray(questions) || questions.length === 0) return 'A kvíznek legalább egy kérdést kell tartalmaznia.';
+  for (const [i, q] of questions.entries()) {
+    const correct = q.correctAnswer !== undefined ? q.correctAnswer : q.correctAnswerIndex;
+    if (!q.questionText || !String(q.questionText).trim()) return `A(z) ${i + 1}. kérdés szövege üres.`;
+    if (!Array.isArray(q.options) || q.options.length < 2) return `A(z) ${i + 1}. kérdéshez legalább két válaszlehetőség kell.`;
+    if (q.options.some((o) => !String(o).trim())) return `A(z) ${i + 1}. kérdésnél van üres válaszlehetőség.`;
+    if (!Number.isInteger(correct) || correct < 0 || correct >= q.options.length) return `A(z) ${i + 1}. kérdésnél nincs megjelölve érvényes helyes válasz.`;
+  }
+  return null;
+}
+
 // 1. Új kvíz létrehozása
 router.post('/', authMiddleware, async (req, res) => {
   try {
@@ -13,6 +27,8 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(403).json({ message: 'Csak tanárok hozhatnak létre kvízt.' });
     }
     const { title, description, difficulty, questions } = req.body;
+    const problem = validateQuiz(title, questions);
+    if (problem) return res.status(400).json({ message: problem });
     const newQuiz = new Quiz({ title, description, difficulty, teacherId: req.user.id });
     const savedQuiz = await newQuiz.save();
     if (questions && questions.length > 0) {
@@ -26,7 +42,8 @@ router.post('/', authMiddleware, async (req, res) => {
     }
     res.status(201).json({ message: 'Kvíz sikeresen létrehozva.', quiz: savedQuiz });
   } catch (err) {
-    res.status(500).json({ error: 'Szerverhiba a kvíz létrehozása során.' });
+    console.log(err);
+    res.status(500).json({ message: 'Szerverhiba a kvíz létrehozása során.', error: 'Szerverhiba a kvíz létrehozása során.' });
   }
 });
 
@@ -36,7 +53,7 @@ router.get('/', authMiddleware, async (req, res) => {
     const quizzes = await Quiz.find().populate('teacherId', 'username').sort({weekNumber: 1, createdAt: -1 });
     res.status(200).json(quizzes);
   } catch (err) {
-    res.status(500).json({ error: 'Szerverhiba az adatok lekérdezésekor.' });
+    res.status(500).json({ message: 'Szerverhiba az adatok lekérdezésekor.', error: 'Szerverhiba az adatok lekérdezésekor.' });
   }
 });
 
@@ -48,7 +65,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
     const questions = await Question.find({ quizId: req.params.id });
     res.status(200).json({ quiz, questions });
   } catch (err) {
-    res.status(500).json({ error: 'Szerverhiba a kvíz betöltésekor.' });
+    res.status(500).json({ message: 'Szerverhiba a kvíz betöltésekor.', error: 'Szerverhiba a kvíz betöltésekor.' });
   }
 });
 
@@ -61,10 +78,13 @@ router.put('/:id', authMiddleware, async (req, res) => {
       return res.status(403).json({ message: 'Nincs jogosultságod ezt a kvízt módosítani.' });
     }
     const { title, description, difficulty, questions } = req.body;
+    if (questions !== undefined) {
+      const problem = validateQuiz(title || quiz.title, questions);
+      if (problem) return res.status(400).json({ message: problem });
+    }
     quiz.title = title || quiz.title;
-    quiz.description = description || quiz.description;
+    quiz.description = description !== undefined ? description : quiz.description;
     quiz.difficulty = difficulty || quiz.difficulty;
-    quiz.version += 1; 
     await quiz.save();
     if (questions && questions.length > 0) {
       await Question.deleteMany({ quizId: quiz._id });
@@ -76,9 +96,10 @@ router.put('/:id', authMiddleware, async (req, res) => {
       }));
       await Question.insertMany(questionsToInsert);
     }
-    res.json({ message: `Kvíz sikeresen frissítve a(z) ${quiz.version}. verzióra!`, quiz });
+    res.json({ message: 'Kvíz sikeresen frissítve.', quiz });
   } catch (err) {
-    res.status(500).json({ error: 'Szerverhiba a kvíz módosítása során.' });
+    console.log(err);
+    res.status(500).json({ message: 'Szerverhiba a kvíz módosítása során.', error: 'Szerverhiba a kvíz módosítása során.' });
   }
 });
 
@@ -137,7 +158,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     res.json({ message: 'Kvíz törölve, diákok XP-je és szintje korrigálva.' });
   } catch (err) {
     console.log(err);
-    res.status(500).json({ error: 'Szerverhiba a törlés során.' });
+    res.status(500).json({ message: 'Szerverhiba a törlés során.', error: 'Szerverhiba a törlés során.' });
   }
 });
 
@@ -145,7 +166,15 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 router.post('/:id/submit', authMiddleware, async (req, res) => {
   try {
     const { answers } = req.body;
+    if (!Array.isArray(answers)) {
+      return res.status(400).json({ message: 'Hiányoznak a beküldött válaszok.' });
+    }
+    const quiz = await Quiz.findById(req.params.id);
+    if (!quiz) return res.status(404).json({ message: 'A kért kvíz nem található.' });
     const questions = await Question.find({ quizId: req.params.id });
+    if (questions.length === 0) {
+      return res.status(400).json({ message: 'Ehhez a kvízhez nem tartoznak kérdések.' });
+    }
 
     let score = 0;
     questions.forEach((q, index) => {
@@ -219,7 +248,7 @@ router.post('/:id/submit', authMiddleware, async (req, res) => {
 
   } catch (err) {
     console.log(err);
-    res.status(500).json({ error: 'Hiba a kiértékelésnél' });
+    res.status(500).json({ message: 'Hiba a kiértékelésnél.', error: 'Hiba a kiértékelésnél' });
   }
 });
 

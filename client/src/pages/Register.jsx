@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR } from '../api';
 
 function Register() {
   const [username, setUsername] = useState('');
@@ -21,22 +22,22 @@ function Register() {
     setIsLoading(true); // Töltés indítása
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/register', {
+      const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password, role })
+        body: JSON.stringify({ username: username.trim(), email: email.trim(), password, role })
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        navigate('/login');
+        navigate('/login?regisztralt=1');
       } else {
-        setError(data.message || 'Hiba történt a regisztráció során.');
+        setError(errorMessage(data, 'Hiba történt a regisztráció során.'));
         setIsLoading(false); // Hiba esetén gomb visszaállítása
       }
     } catch (err) {
-      setError('Hálózati hiba. Kérjük, próbálja újra később.');
+      setError(NETWORK_ERROR);
       setIsLoading(false); // Hiba esetén gomb visszaállítása
     }
   };
@@ -76,6 +77,7 @@ function Register() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
+              minLength="3"
             />
           </div>
           

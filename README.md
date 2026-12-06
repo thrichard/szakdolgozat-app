@@ -10,18 +10,17 @@ A Szakdolgozat Portál egy MERN stack (MongoDB, Express, React, Node.js) alapú 
 
 ## Alkalmazott technológiák
 
-| Réteg       | Technológia                                         |
-| ----------- | --------------------------------------------------- |
-| Frontend    | React, Vite, React Router, Tailwind CSS             |
-| Backend     | Node.js, Express                                    |
-| Adatbázis   | MongoDB, Mongoose ODM                               |
+| Réteg | Technológia |
+|---|---|
+| Frontend | React, Vite, React Router, Tailwind CSS |
+| Backend | Node.js, Express |
+| Adatbázis | MongoDB, Mongoose ODM |
 | Hitelesítés | JSON Web Token (JWT), bcryptjs (sózott jelszó-hash) |
-| Tesztelés   | Saját API-tesztszkript (Node.js), Playwright        |
+| Tesztelés | Saját API-tesztszkript (Node.js), Playwright |
 
 ## Főbb funkciók
 
 ### Hallgatói szerepkör
-
 - Regisztráció és bejelentkezés, JWT alapú munkamenet.
 - Szemeszter Térkép: a 14 hetes kurzus tananyagai heti bontásban, idővonalon.
 - Tananyagok megtekintése szintaxiskiemeléssel formázott C nyelvű kódpéldákkal.
@@ -30,9 +29,8 @@ A Szakdolgozat Portál egy MERN stack (MongoDB, Express, React, Node.js) alapú 
 - Korábbi eredmények megtekintése, valamint a szint és a következő szintig hiányzó XP megjelenítése az irányítópulton.
 
 ### Oktatói szerepkör
-
 - Tananyagok létrehozása, szerkesztése és törlése a kurzus heteihez rendelve.
-- Kvízek összeállítása, szerkesztése és törlése (törléskor a kvízért kapott XP visszavonásra kerül).
+- Kvízek összeállítása, valamint a saját kvízek szerkesztése és törlése a „Kvízeim kezelése” oldalon (törléskor a kvízért kapott XP visszavonásra kerül).
 - A hallgatói eredmények összesített megtekintése.
 - Tulajdonos-ellenőrzés: a tananyagokat és a kvízeket csak a létrehozó oktató módosíthatja.
 
@@ -47,16 +45,23 @@ szakdolgozat-app/
 │   ├── models/             Mongoose modellek (User, Material, Quiz, Question, Result)
 │   ├── routes/             REST API végpontok (auth, materials, quizzes, results)
 │   ├── middleware/         JWT hitelesítési köztesréteg
+│   ├── seedDemoUsers.js    Bemutató felhasználók létrehozása
 │   ├── seedMaterials.js    Tananyagok feltöltése
 │   ├── seedQuizzes.js      Kvízek feltöltése
+│   ├── syncToLocal.js      Az Atlas tartalmának másolása helyi MongoDB-be
 │   └── .env.example        A környezeti változók sablonja
 ├── apiTeszt.mjs            Automatikus API-teszt
+├── inditas.bat             Egykattintásos indítás Windows alatt
 └── TELEPITES.md            Részletes telepítési útmutató
 ```
 
 ## Telepítés és futtatás
 
 Előfeltételek: Node.js 20.19 vagy újabb, valamint MongoDB (helyi szerver vagy MongoDB Atlas).
+
+**Windows alatt a legegyszerűbb indítás:** a `server/.env` kitöltése után dupla kattintás az `inditas.bat` fájlra. A szkript ellenőrzi a Node.js-t és a `.env` fájlt, szükség esetén telepíti a függőségeket, két külön ablakban elindítja a szervert és a klienst, majd megnyitja a böngészőt.
+
+Kézi indítás:
 
 ```bash
 git clone https://github.com/thrichard/szakdolgozat-app.git
@@ -73,17 +78,29 @@ npm install
 npm run dev
 ```
 
-Az alkalmazás a `http://localhost:5173` címen érhető el, a REST API a `http://localhost:5000` címen.
+Az alkalmazás a `http://localhost:5173` címen érhető el, a REST API a `http://localhost:5000` címen. Ha a backend más címen fut, a frontend számára a `client/.env` fájlban a `VITE_API_URL` változóval adható meg (minta: `client/.env.example`).
 
-Tesztadatok feltöltése (előtte regisztrálni kell egy felhasználót Tanár szerepkörrel):
+A bemutató felhasználók, a 14 hetes tananyag és a kvízek feltöltése egyetlen paranccsal:
 
 ```bash
 cd server
-node seedMaterials.js
-node seedQuizzes.js
+npm run seed
 ```
 
-A környezeti változók leírását, a MongoDB Atlas beállítását és a hibaelhárítást a [TELEPITES.md](TELEPITES.md) tartalmazza.
+## Bemutató felhasználók
+
+Az `npm run seed` (vagy önmagában a `node seedDemoUsers.js`) az alábbi állandó felhasználókat hozza létre, illetve létező felhasználó esetén visszaállítja a jelszavukat:
+
+| Szerepkör | E-mail | Jelszó |
+|---|---|---|
+| Oktató | tanar@demo.hu | Demo1234 |
+| Hallgató | diak@demo.hu | Demo1234 |
+
+A bemutató hallgató eredményei és XP-je a `node seedDemoUsers.js --reset` paranccsal nullázhatók. A belépési adatok csak a helyi telepítésekben létező bemutató fiókokhoz tartoznak.
+
+A szerver induláskor kiírja, hogy MongoDB Atlasra vagy helyi MongoDB-szerverre csatlakozott. Az Atlas tartalma az `npm run sync` paranccsal átmásolható egy helyi tartalék adatbázisba.
+
+A környezeti változók leírását, a MongoDB Atlas beállítását, a tartalék adatbázist és a hibaelhárítást a [TELEPITES.md](TELEPITES.md) tartalmazza.
 
 ## Tesztelés
 
@@ -96,7 +113,6 @@ A tesztesetek és eredményeik összesítése a szakdolgozat 7.4. alfejezetében
 
 - A regisztráció során a szerepkört a kliens adja meg, így oktatói fiók ellenőrzés nélkül is létrehozható.
 - A kvíz lekérésekor a helyes válaszok indexe is a kliensre kerül.
-- A kvízeket bármely oktatói fiók törölheti.
-- A frontend az API-t a forráskódban rögzített `http://localhost:5000` címen éri el.
+- A kvízeket API-szinten bármely oktatói fiók törölheti (a felület csak a saját kvízek törlését kínálja fel).
 
 A korlátok részletes leírását és a javasolt megoldásokat a szakdolgozat 8.2. alfejezete tartalmazza.

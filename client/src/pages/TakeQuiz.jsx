@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR } from '../api';
 
 function TakeQuiz() {
   const { id } = useParams();
@@ -11,19 +12,17 @@ function TakeQuiz() {
   const [answers, setAnswers] = useState([]); 
   const [resultData, setResultData] = useState(null);
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(true); // ÚJ: Dedikált töltő állapot!
+  const [isLoading, setIsLoading] = useState(true); // Dedikált töltő állapot
+  const [isSubmitting, setIsSubmitting] = useState(false); // Beküldés folyamatban
 
   useEffect(() => {
     const fetchQuizData = async () => {
       const token = localStorage.getItem('token');
       try {
-        const response = await fetch(`http://localhost:5000/api/quizzes/${id}`, {
+        const response = await apiFetch(`/api/quizzes/${id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await response.json();
-        // --- EZT AZ EGY SORT ADD HOZZÁ ---
-        console.log("A BACKEND VÁLASZA:", data); 
-        // ---------------------------------
         
         if (response.ok) {
           //  Ha a backend 'data.quiz'-t küld azt használja, ha csak 'data'-t, akkor azt!
@@ -34,11 +33,11 @@ function TakeQuiz() {
           setQuestions(actualQuestions);
           document.title = `${actualQuiz.title} - Kitöltés | Szakdolgozat Portál`;
         } else {
-          setError(data.message || 'Hiba az adatok betöltésekor.');
+          setError(errorMessage(data, 'Hiba az adatok betöltésekor.'));
         }
       } catch (err) {
         console.log(err);
-        setError('Hálózati hiba történt.');
+        setError(NETWORK_ERROR);
       } finally {
         setIsLoading(false);
       }
@@ -48,6 +47,7 @@ function TakeQuiz() {
 
 
   const handleAnswer = (optionIndex) => {
+    if (isSubmitting) return; // dupla kattintás / dupla beküldés ellen
     const newAnswers = [...answers];
     newAnswers[currentQuestion] = optionIndex;
     setAnswers(newAnswers);
@@ -55,6 +55,7 @@ function TakeQuiz() {
     if (currentQuestion < questions.length - 1) {
       setTimeout(() => setCurrentQuestion(currentQuestion + 1), 300);
     } else {
+      setIsSubmitting(true);
       submitQuiz(newAnswers);
     }
   };
@@ -62,7 +63,7 @@ function TakeQuiz() {
   const submitQuiz = async (finalAnswers) => {
     const token = localStorage.getItem('token');
     try {
-      const response = await fetch(`http://localhost:5000/api/quizzes/${id}/submit`, {
+      const response = await apiFetch(`/api/quizzes/${id}/submit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -76,11 +77,11 @@ function TakeQuiz() {
         setResultData(data); // Itt a teljes csomagot mentjuk (result, gainedXp, leveledUp)
         document.title = "Eredmény | Szakdolgozat Portál";
       } else {
-        setError(data.message);
+        setError(errorMessage(data, 'Hiba az eredmények beküldésekor.'));
       }
     } catch (err) {
       console.log(err);
-      setError('Hiba az eredmények beküldésekor.');
+      setError(NETWORK_ERROR);
     }
   };
 
@@ -91,7 +92,16 @@ function TakeQuiz() {
   };
 
   if (error) return (
-    "hiba"
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="bg-white p-8 rounded-2xl shadow-sm border border-red-100 max-w-md w-full text-center">
+        <div className="text-4xl mb-3">⚠️</div>
+        <h2 className="text-xl font-bold text-gray-800 mb-2">Hiba történt</h2>
+        <p className="text-gray-600 mb-6">{error}</p>
+        <button onClick={() => navigate('/quizzes')} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl transition">
+          Vissza a kvízekhez
+        </button>
+      </div>
+    </div>
   );
 
   // ÚJ BETÖLTÉSI LOGIKA:

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { apiFetch } from '../api';
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ function Dashboard() {
       if (!token) return navigate('/login');
 
       try {
-        const response = await fetch('http://localhost:5000/api/auth/me', {
+        const response = await apiFetch('/api/auth/me', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
 

@@ -7,4 +7,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // Rögzített port: ha foglalt, a Vite hibát ad, és nem vált csendben másik portra
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
 })

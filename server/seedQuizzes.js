@@ -213,7 +213,8 @@ const seedQuizzes = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✅ Sikeres adatbázis kapcsolat!');
 
-    const teacher = await User.findOne({ role: 'teacher' });
+    // Elsősorban a bemutató tanárhoz (seedDemoUsers.js) rendeljük a tartalmat, ha az nincs, bármelyik tanárhoz
+    const teacher = await User.findOne({ email: 'tanar@demo.hu' }) || await User.findOne({ role: 'teacher' });
     if (!teacher) {
       console.log('❌ Nincs tanár az adatbázisban!');
       process.exit(1);

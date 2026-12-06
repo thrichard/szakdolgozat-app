@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR } from '../api';
 
 function CreateQuiz() {
   const navigate = useNavigate();
@@ -87,7 +88,7 @@ function CreateQuiz() {
 
     const token = localStorage.getItem('token');
     try {
-      const response = await fetch('http://localhost:5000/api/quizzes', {
+      const response = await apiFetch('/api/quizzes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -102,10 +103,10 @@ function CreateQuiz() {
         setSuccess('Kvíz sikeresen létrehozva! 🎉');
         setTimeout(() => navigate('/teacher'), 2000);
       } else {
-        setError(data.message || 'Hiba történt a mentés során.');
+        setError(errorMessage(data, 'Hiba történt a mentés során.'));
       }
     } catch (err) {
-      setError('Hálózati hiba: Nem sikerült csatlakozni a szerverhez.');
+      setError(NETWORK_ERROR);
     }
   };
 
@@ -169,7 +170,7 @@ function CreateQuiz() {
                 {questions.length > 1 && (
                   <button 
                     type="button" onClick={() => removeQuestion(qIndex)}
-                    className="text-red-400 hover:text-red-600 font-bold text-sm bg-red-50 hover:bg-red-100 px-2 py-1 rounded transition opacity-0 group-hover:opacity-100"
+                    className="text-red-400 hover:text-red-600 font-bold text-sm bg-red-50 hover:bg-red-100 px-2 py-1 rounded transition md:opacity-0 md:group-hover:opacity-100"
                   >
                     Kérdés törlése
                   </button>

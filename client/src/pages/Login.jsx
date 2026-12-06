@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR, tokenPayload } from '../api';
 
 function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+
   const [isLoading, setIsLoading] = useState(false); // Új állapot a töltéshez
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Üzenet a regisztráció utáni vagy a lejárt munkamenet miatti átirányításkor
+  const [error, setError] = useState(searchParams.get('lejart') ? 'A munkamenet lejárt, kérlek, jelentkezz be újra.' : '');
+  const info = searchParams.get('regisztralt') ? 'Sikeres regisztráció! Most már bejelentkezhetsz.' : '';
 
   useEffect(() => {
     document.title = "Bejelentkezés";
@@ -18,10 +23,10 @@ function Login() {
     setIsLoading(true); // Töltés indítása
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email: email.trim(), password })
       });
 
       const data = await response.json();
@@ -31,8 +36,8 @@ function Login() {
         localStorage.setItem('token', data.token);
 
         // Kinyerjük a tokenből az adatokat
-        const payload = JSON.parse(atob(data.token.split('.')[1]));
-        const role = payload.role;
+        const payload = tokenPayload(data.token) || {};
+        const role = payload.role || data?.user?.role;
         
         // Név megkeresése ahonnan épp jön, vagy alapértelmezett érték
         const username = payload.username || data?.user?.username || data?.username || 'Tanár Úr/Nő';
@@ -48,11 +53,11 @@ function Login() {
           navigate('/dashboard');
         }
       } else {
-        setError(data.message || 'Helytelen belépési adatok.');
+        setError(errorMessage(data, 'Helytelen belépési adatok.'));
         setIsLoading(false); // Töltés leállítása hiba esetén
       }
     } catch (err) {
-      setError('Hálózati hiba. Kérlek, ellenőrizd az internetkapcsolatod.');
+      setError(NETWORK_ERROR);
       setIsLoading(false); // Töltés leállítása hiba esetén
     }
   };
@@ -74,6 +79,11 @@ function Login() {
         </div>
         
         {/* HIBAÜZENET */}
+        {info && !error && (
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-6 text-sm font-medium text-center">
+            {info}
+          </div>
+        )}
         {error && (
           <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold text-sm shadow-sm animate-pulse">
             <span>⚠️</span> {error}

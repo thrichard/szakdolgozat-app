@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import { apiFetch, errorMessage, NETWORK_ERROR } from '../api';
 
 function EditMaterial() {
   const { id } = useParams(); // URL-ből kivesszük az ID-t
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
+  const [weekNumber, setWeekNumber] = useState(1);
   const [description, setDescription] = useState('');
   const [materialLink, setMaterialLink] = useState('');
   
@@ -25,7 +27,7 @@ function EditMaterial() {
     const fetchMaterial = async () => {
       const token = localStorage.getItem('token');
       try {
-        const response = await fetch(`http://localhost:5000/api/materials/${id}`, {
+        const response = await apiFetch(`/api/materials/${id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await response.json();
@@ -33,6 +35,7 @@ function EditMaterial() {
         if (response.ok) {
           setTitle(data.title);
           setSubject(data.subject);
+          setWeekNumber(data.weekNumber || 1);
           setDescription(data.description);
           setMaterialLink(data.link || '');
           
@@ -40,10 +43,10 @@ function EditMaterial() {
           setCodeSnippet(data.codeSnippet || '');
           setLanguage(data.language || 'c');
         } else {
-          setError(data.message || 'Hiba a tananyag betöltésekor.');
+          setError(errorMessage(data, 'Hiba a tananyag betöltésekor.'));
         }
       } catch (err) {
-        setError('Hálózati hiba történt.');
+        setError(NETWORK_ERROR);
       } finally {
         setLoading(false);
       }
@@ -60,7 +63,7 @@ function EditMaterial() {
     const token = localStorage.getItem('token');
 
     try {
-      const response = await fetch(`http://localhost:5000/api/materials/${id}`, {
+      const response = await apiFetch(`/api/materials/${id}`, {
         method: 'PUT', // PUT metódus a frissítéshez!
         headers: {
           'Content-Type': 'application/json',
@@ -69,6 +72,7 @@ function EditMaterial() {
         body: JSON.stringify({
           title,
           subject,
+          weekNumber: Number(weekNumber),
           description,
           link: materialLink,
           
@@ -86,10 +90,10 @@ function EditMaterial() {
           navigate('/manage-materials'); // Vissza a listába
         }, 2000);
       } else {
-        setError(data.message || 'Hiba történt a mentés során.');
+        setError(errorMessage(data, 'Hiba történt a mentés során.'));
       }
     } catch (err) {
-      setError('Hálózati hiba: Nem sikerült csatlakozni a szerverhez.');
+      setError(NETWORK_ERROR);
     }
   };
 
@@ -114,9 +118,19 @@ function EditMaterial() {
             <input type="text" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" value={title} onChange={(e) => setTitle(e.target.value)} required />
           </div>
 
-          <div>
-            <label className="block text-gray-700 text-sm font-bold mb-2">Tantárgy</label>
-            <input type="text" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" value={subject} onChange={(e) => setSubject(e.target.value)} required />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-gray-700 text-sm font-bold mb-2">Tantárgy</label>
+              <input type="text" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" value={subject} onChange={(e) => setSubject(e.target.value)} required />
+            </div>
+            <div>
+              <label className="block text-gray-700 text-sm font-bold mb-2">Melyik hétre szól?</label>
+              <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" value={weekNumber} onChange={(e) => setWeekNumber(e.target.value)} required>
+                {[...Array(14)].map((_, index) => (
+                  <option key={index + 1} value={index + 1}>{index + 1}. Hét</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>

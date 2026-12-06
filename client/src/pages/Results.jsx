@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { apiFetch, errorMessage } from '../api';
 
 function Results() {
   const [results, setResults] = useState([]);
@@ -19,7 +20,7 @@ function Results() {
       }
 
       try {
-        const response = await fetch('http://localhost:5000/api/results', {
+        const response = await apiFetch('/api/results', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
 
@@ -28,7 +29,7 @@ function Results() {
         if (response.ok) {
           setResults(data);
         } else {
-          setError(data.message || 'Hiba az eredmények szinkronizálása során.');
+          setError(errorMessage(data, 'Hiba az eredmények szinkronizálása során.'));
         }
       } catch (err) {
         setError('Hálózati hiba: A szerver nem elérhető.');

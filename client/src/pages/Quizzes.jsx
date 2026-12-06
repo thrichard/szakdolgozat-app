@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { apiFetch, errorMessage } from '../api';
 
 function Quizzes() {
   const [quizzes, setQuizzes] = useState([]);
@@ -19,7 +20,7 @@ function Quizzes() {
       }
 
       try {
-        const response = await fetch('http://localhost:5000/api/quizzes', {
+        const response = await apiFetch('/api/quizzes', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -30,7 +31,7 @@ function Quizzes() {
         if (response.ok) {
           setQuizzes(data);
         } else {
-          setError(data.message || 'Hiba a vizsgák listázása során.');
+          setError(errorMessage(data, 'Hiba a vizsgák listázása során.'));
         }
       } catch (err) {
         setError('Hálózati hiba: Nem sikerült felvenni a kapcsolatot a szerverrel.');

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { apiFetch, errorMessage } from '../api';
 
 function AddMaterial() {
   const [title, setTitle] = useState("");
@@ -26,7 +27,7 @@ function AddMaterial() {
     const token = localStorage.getItem("token");
 
     try {
-      const response = await fetch("http://localhost:5000/api/materials", {
+      const response = await apiFetch("/api/materials", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -51,7 +52,7 @@ function AddMaterial() {
           navigate("/manage-materials");
         }, 2000);
       } else {
-        setError(data.message || "Hiba történt a feltöltés során.");
+        setError(errorMessage(data, "Hiba történt a feltöltés során."));
       }
     } catch (err) {
       setError("Hálózati hiba: Nem sikerült csatlakozni a szerverhez.");

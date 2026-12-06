@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 // 1. IMPORTÁLJUK A KÓDSZÍNEZŐT ÉS A TÉMÁT
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { apiFetch, errorMessage } from '../api';
 
 function Materials() {
   const [materials, setMaterials] = useState([]);
@@ -23,7 +24,7 @@ function Materials() {
       }
 
       try {
-        const response = await fetch("http://localhost:5000/api/materials", {
+        const response = await apiFetch("/api/materials", {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -35,7 +36,7 @@ function Materials() {
         if (response.ok) {
           setMaterials(data);
         } else {
-          setError(data.message || "Hiba a tananyagok betöltésekor.");
+          setError(errorMessage(data, "Hiba a tananyagok betöltésekor."));
         }
       } catch (err) {
         setError("Hálózati hiba: A szerver nem elérhető.");
