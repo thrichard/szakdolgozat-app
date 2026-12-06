@@ -96,7 +96,7 @@ Az `npm run seed` (vagy önmagában a `node seedDemoUsers.js`) az alábbi állan
 | Oktató | tanar@demo.hu | Demo1234 |
 | Hallgató | diak@demo.hu | Demo1234 |
 
-A bemutató hallgató eredményei és XP-je a `node seedDemoUsers.js --reset` paranccsal nullázhatók. A belépési adatok csak a helyi telepítésekben létező bemutató fiókokhoz tartoznak.
+Az `npm run seed` a bemutató hallgató eredményeit és XP-jét is nullázza, így a bemutató mindig tiszta állapotból indul (külön: `node seedDemoUsers.js --reset`). A 14 heti kvíz mindegyike 5 kérdést tartalmaz. A belépési adatok csak a helyi telepítésekben létező bemutató fiókokhoz tartoznak.
 
 A szerver induláskor kiírja, hogy MongoDB Atlasra vagy helyi MongoDB-szerverre csatlakozott. Az Atlas tartalma az `npm run sync` paranccsal átmásolható egy helyi tartalék adatbázisba.
 

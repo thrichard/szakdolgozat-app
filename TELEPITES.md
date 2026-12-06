@@ -90,11 +90,11 @@ Bemutató belépési adatok:
 | Oktató | tanar@demo.hu | Demo1234 |
 | Hallgató | diak@demo.hu | Demo1234 |
 
-A parancs többször is futtatható: a meglévő bemutató felhasználók jelszavát visszaállítja, a tananyagokat és a kvízeket újratölti. A bemutató hallgató eredményei és XP-je a `node seedDemoUsers.js --reset` paranccsal nullázhatók.
+A parancs többször is futtatható: a meglévő bemutató felhasználók jelszavát visszaállítja, a bemutató hallgató eredményeit és XP-jét nullázza, a tananyagokat és a 14 heti kvízt (hetente 5 kérdéssel) újratölti.
 
 A seeder szkriptek külön is futtathatók (`node seedMaterials.js`, `node seedQuizzes.js`); ilyenkor a tartalmat a bemutató tanárhoz, ennek hiányában az első talált oktatóhoz rendelik.
 
-> Figyelem: a `seedQuizzes.js` a teljes kérdéskollekciót törli, ezért friss, tesztcélú adatbázison futtasd.
+> Megjegyzés: a `seedQuizzes.js` csak a korábbi heti („N. Hét: …”) kvízeket törli a hozzájuk tartozó kérdésekkel és eredményekkel együtt, az ezekért kapott XP-t pedig levonja a diákoktól. A tanár által kézzel létrehozott kvízek megmaradnak.
 
 ### Tartalék helyi adatbázis
 

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node seedDemoUsers.js && node seedMaterials.js && node seedQuizzes.js",
+    "seed": "node seedDemoUsers.js --reset && node seedMaterials.js && node seedQuizzes.js",
     "sync": "node syncToLocal.js"
   },
   "keywords": [],
