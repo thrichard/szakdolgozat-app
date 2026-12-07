@@ -477,16 +477,16 @@ const quizzesData = [
 const seedQuizzes = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
-    console.log('✅ Sikeres adatbázis kapcsolat!');
+    console.log('Adatbázis kapcsolat létrejött.');
 
     // Elsősorban a bemutató tanárhoz (seedDemoUsers.js) rendeljük a tartalmat, ha az nincs, bármelyik tanárhoz
     const teacher = await User.findOne({ email: 'tanar@demo.hu' }) || await User.findOne({ role: 'teacher' });
     if (!teacher) {
-      console.log('❌ Nincs tanár az adatbázisban!');
+      console.log('Hiba: nincs oktatói fiók az adatbázisban. Futtasd a node seedDemoUsers.js parancsot, vagy regisztrálj egy oktatót.');
       process.exit(1);
     }
 
-    console.log(`👨‍🏫 Kijelölt tanár a kvízekhez: ${teacher.username}`);
+    console.log(`Kijelölt oktató a kvízekhez: ${teacher.username}`);
 
     // Csak a korábbi heti (seedelt) kvízeket és a hozzájuk tartozó kérdéseket és eredményeket töröljük,
     // a tanár által kézzel létrehozott kvízek érintetlenek maradnak.
@@ -519,7 +519,7 @@ const seedQuizzes = async () => {
     await Question.deleteMany({ quizId: { $in: oldIds } });
     await Result.deleteMany({ quizId: { $in: oldIds } });
     await Quiz.deleteMany({ _id: { $in: oldIds } });
-    console.log(`🗑️ Korábbi heti kvízek törölve (${oldIds.length} db, a hozzájuk tartozó kérdésekkel és eredményekkel).`);
+    console.log(`Korábbi heti kvízek törölve (${oldIds.length} db, a hozzájuk tartozó kérdésekkel és eredményekkel).`);
 
     // Kvízek és Kérdések mentése külön-külön
     for (const quizItem of quizzesData) {
@@ -542,13 +542,13 @@ const seedQuizzes = async () => {
       }));
 
       await Question.insertMany(questionsToInsert);
-      console.log(`📍 ${quizItem.title} feltöltve (${questionsToInsert.length} kérdéssel).`);
+      console.log(`${quizItem.title} feltöltve (${questionsToInsert.length} kérdéssel).`);
     }
 
-    console.log('🚀 SIKER! Minden kvíz és kérdés szétválogatva feltöltve!');
+    console.log('Kész: mind a 14 heti kvíz és a kérdéseik feltöltve.');
 
   } catch (err) {
-    console.error('❌ Hiba történt:', err);
+    console.error('Hiba történt:', err);
   } finally {
     mongoose.connection.close();
     process.exit(0);

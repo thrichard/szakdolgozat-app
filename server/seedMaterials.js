@@ -515,20 +515,20 @@ int main() {
 const seedDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
-    console.log('✅ Sikeres adatbázis kapcsolat!');
+    console.log('Adatbázis kapcsolat létrejött.');
 
     // Elsősorban a bemutató tanárhoz (seedDemoUsers.js) rendeljük a tartalmat, ha az nincs, bármelyik tanárhoz
     const teacher = await User.findOne({ email: 'tanar@demo.hu' }) || await User.findOne({ role: 'teacher' });
     
     if (!teacher) {
-      console.log('❌ Nincs tanár az adatbázisban! Előbb regisztrálj egy tanárt az oldalon!');
+      console.log('Hiba: nincs oktatói fiók az adatbázisban. Futtasd a node seedDemoUsers.js parancsot, vagy regisztrálj egy oktatót.');
       process.exit(1);
     }
 
-    console.log(`👨‍🏫 Kijelölt tanár: ${teacher.username}`);
+    console.log(`Kijelölt oktató: ${teacher.username}`);
 
     await Material.deleteMany({ subject: "C Programozás" });
-    console.log('🗑️ Korábbi teszt adatok törölve.');
+    console.log('Korábbi tananyagok törölve.');
 
     const materialsWithTeacher = materialsData.map(material => ({
       ...material,
@@ -536,10 +536,10 @@ const seedDB = async () => {
     }));
 
     await Material.insertMany(materialsWithTeacher);
-    console.log('🚀 SIKER! 14 hetes C Programozás tananyag (teljes magyarázatokkal) feltöltve!');
+    console.log('Kész: a 14 hetes C programozás tananyag feltöltve.');
 
   } catch (err) {
-    console.error('❌ Hiba történt:', err);
+    console.error('Hiba történt:', err);
   } finally {
     mongoose.connection.close();
     process.exit(0);
