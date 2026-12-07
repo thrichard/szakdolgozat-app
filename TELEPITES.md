@@ -27,9 +27,10 @@ A `server` mappában a `.env.example` fájlról készíts másolatot `.env` név
 
 | Változó | Szerep |
 |---|---|
-| `PORT` | A backend portja (alapértelmezés: 5000; a frontend a `http://localhost:5000` címet hívja). |
+| `PORT` | A backend portja (alapértelmezés: 5000; más port esetén a frontendnek a `client/.env` fájlban a `VITE_API_URL` változóval kell megadni a címet). |
 | `MONGO_URI` | A MongoDB kapcsolati karakterlánca. Helyi szerver esetén például `mongodb://127.0.0.1:27017/szakdolgozat`, Atlas esetén az Atlas felületén kimásolt karakterlánc. |
 | `JWT_SECRET` | A JWT tokenek aláírására használt hosszú, véletlenszerű titkos kulcs. |
+| `TEACHER_INVITE_CODE` | Oktatói meghívókód: a regisztrációs oldalon Tanár szerepkörrel csak ennek megadásával lehet fiókot létrehozni. Ha hiányzik, oktatói regisztráció nem lehetséges (a bemutató tanárt az `npm run seed` hozza létre). Az automatikus tesztek is ezt a kódot használják. |
 
 MongoDB Atlas esetén a gép IP-címét fel kell venni az Atlas *Network Access* listájára.
 
@@ -131,7 +132,7 @@ A projekt főmappájában található `apiTeszt.mjs` a szakdolgozat II. tábláz
 node apiTeszt.mjs
 ```
 
-A szkript táblázatban írja ki az elvárt és a tényleges eredményeket. A 12. tesztesethez (adatbázishiba) egy második szerverpéldányt indít az 5099-es porton hibás adatbázis-címmel, ezért ez a lépés kb. 10 másodpercig tart. A létrehozott tananyagot és kvízt a végén törli; a három tesztfelhasználó (`apiteszt_..._@teszt.hu`) az adatbázisban marad, ezek kézzel törölhetők.
+A szkript a tesztfiókokhoz a `server/.env` fájl `TEACHER_INVITE_CODE` értékét használja, ezért ennek kitöltve kell lennie. Táblázatban írja ki az elvárt és a tényleges eredményeket. A 12. tesztesethez (adatbázishiba) egy második szerverpéldányt indít az 5099-es porton hibás adatbázis-címmel, ezért ez a lépés kb. 10 másodpercig tart. A létrehozott tananyagot és kvízt a végén törli; a három tesztfelhasználó (`apiteszt_..._@teszt.hu`) az adatbázisban marad, ezek kézzel törölhetők.
 
 ## 6. Automatikus felületi teszt (opcionális)
 

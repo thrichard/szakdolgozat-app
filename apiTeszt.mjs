@@ -1,4 +1,4 @@
-// Szakdolgozat Portál – automatikus API-teszt (a II. táblázat teszteseteihez)
+// Szakdolgozat Portál – automatikus API-teszt (a II. táblázat 1–16., 20., 22. és 23. tesztesetéhez)
 // Futtatás: a backend fusson (cd server && npm start), majd egy másik terminálban:
 //   node apiTeszt.mjs
 // Opcionálisan más cím:  API=http://localhost:5000/api node apiTeszt.mjs
@@ -6,6 +6,18 @@
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+// Az oktatói meghívókódot a server/.env fájlból olvassuk (vagy a TEACHER_INVITE_CODE környezeti változóból)
+function readInviteCode() {
+  if (process.env.TEACHER_INVITE_CODE) return process.env.TEACHER_INVITE_CODE;
+  try {
+    const env = readFileSync(new URL('./server/.env', import.meta.url), 'utf8');
+    const m = env.match(/^\s*TEACHER_INVITE_CODE\s*=\s*(.*)$/m);
+    return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
+  } catch { return ''; }
+}
+const INVITE = readInviteCode();
 
 const API = process.env.API || 'http://localhost:5000/api';
 const ts = Date.now();
@@ -65,6 +77,10 @@ async function main() {
     console.error(`A szerver nem érhető el: ${API}. Indítsd el a backendet (cd server && npm start).`);
     process.exit(1);
   }
+  if (!INVITE) {
+    console.error('Hiányzik a TEACHER_INVITE_CODE a server/.env fájlból. Add meg (lásd .env.example), indítsd újra a backendet, majd futtasd újra a tesztet.');
+    process.exit(1);
+  }
 
   // 1. Regisztráció érvényes adatokkal (hallgató)
   let r = await call('POST', '/auth/register', { body: { username: 'Teszt Hallgato', email: email('diak'), password: PASS, role: 'student' } });
@@ -74,9 +90,17 @@ async function main() {
   r = await call('POST', '/auth/register', { body: { username: 'Teszt Hallgato', email: email('diak'), password: PASS, role: 'student' } });
   record(2, 'Regisztráció foglalt e-mail-címmel', '400', `${r.status} (${r.data?.message ?? ''})`, r.status === 400);
 
-  // 20. Regisztráció Tanár szerepkörrel ellenőrzés nélkül (két tanár kell a további tesztekhez is)
-  const rA = await call('POST', '/auth/register', { body: { username: 'Teszt TanarA', email: email('tanarA'), password: PASS, role: 'teacher' } });
-  await call('POST', '/auth/register', { body: { username: 'Teszt TanarB', email: email('tanarB'), password: PASS, role: 'teacher' } });
+  // 20. Regisztráció Tanár szerepkörrel meghívókód nélkül, illetve hibás kóddal
+  const rNo = await call('POST', '/auth/register', { body: { username: 'Teszt Betolakodo', email: email('betolakodo'), password: PASS, role: 'teacher' } });
+  const rBad = await call('POST', '/auth/register', { body: { username: 'Teszt Betolakodo', email: email('betolakodo'), password: PASS, role: 'teacher', inviteCode: 'rossz-kod' } });
+  const betolakodoLogin = await call('POST', '/auth/login', { body: { email: email('betolakodo'), password: PASS } });
+  const nemJottLetre = rNo.status === 403 && rBad.status === 403 && betolakodoLogin.status === 404;
+  record(20, 'Regisztráció Tanár szerepkörrel, meghívókód nélkül', '403, nem jön létre oktatói fiók',
+    nemJottLetre ? '403 (kód nélkül és hibás kóddal is), a fiók nem jön létre' : `kód nélkül: ${rNo.status}, hibás kóddal: ${rBad.status}, bejelentkezés: ${betolakodoLogin.status}`, nemJottLetre);
+
+  // Két oktatói fiók érvényes meghívókóddal a további tesztekhez
+  const rA = await call('POST', '/auth/register', { body: { username: 'Teszt TanarA', email: email('tanarA'), password: PASS, role: 'teacher', inviteCode: INVITE } });
+  await call('POST', '/auth/register', { body: { username: 'Teszt TanarB', email: email('tanarB'), password: PASS, role: 'teacher', inviteCode: INVITE } });
 
   // 3. Bejelentkezés helyes adatokkal
   r = await call('POST', '/auth/login', { body: { email: email('diak'), password: PASS } });
@@ -86,9 +110,10 @@ async function main() {
   const tA = (await call('POST', '/auth/login', { body: { email: email('tanarA'), password: PASS } })).data?.token;
   const tB = (await call('POST', '/auth/login', { body: { email: email('tanarB'), password: PASS } })).data?.token;
   const meA = await call('GET', '/auth/me', { token: tA });
-  const tanarLett = rA.status === 201 && meA.data?.role === 'teacher';
-  record(20, 'Regisztráció Tanár szerepkörrel, ellenőrzés nélkül', 'Ne jöjjön létre oktatói fiók',
-    tanarLett ? 'A fiók oktatói jogosultsággal létrejön' : `Elutasítva (${rA.status})`, !tanarLett);
+  if (!(rA.status === 201 && meA.data?.role === 'teacher')) {
+    console.error(`Az oktatói tesztfiók nem jött létre érvényes meghívókóddal (${rA.status}: ${rA.data?.message ?? ''}). Egyezik a kód a server/.env-ben, és újraindítottad a backendet?`);
+    process.exit(1);
+  }
 
   // 4. Bejelentkezés hibás jelszóval
   r = await call('POST', '/auth/login', { body: { email: email('diak'), password: 'rosszjelszo' } });
@@ -130,6 +155,15 @@ async function main() {
   r = await call('POST', '/quizzes', { token: tA, body: { title: `API teszt kvíz ${ts}`, description: 'Automatikus teszt', difficulty: 'easy', questions } });
   const quizId = r.data?.quiz?._id;
 
+  // 23. A helyes válaszok nem jutnak el a hallgatóhoz (a tulajdonos oktató a szerkesztéshez megkapja)
+  const kDiak = await call('GET', `/quizzes/${quizId}`, { token: tDiak });
+  const kTanar = await call('GET', `/quizzes/${quizId}`, { token: tA });
+  const diakLatja = (kDiak.data?.questions || []).some(q => 'correctAnswerIndex' in q);
+  const tanarLatja = (kTanar.data?.questions || []).every(q => 'correctAnswerIndex' in q) && (kTanar.data?.questions || []).length === 5;
+  record(23, 'Kvíz lekérése hallgatóként: helyes válaszok elrejtése', 'Hallgató: nincs helyes válasz, tulajdonos: van',
+    `Hallgató: ${diakLatja ? 'látja' : 'nem látja'}, tulajdonos: ${tanarLatja ? 'látja' : 'nem látja'}`,
+    kDiak.status === 200 && !diakLatja && tanarLatja);
+
   // 13. Első kitöltés 60%-kal (3/5 helyes)
   r = await call('POST', `/quizzes/${quizId}/submit`, { token: tDiak, body: { answers: [0, 0, 0, 1, 1] } });
   const me1 = await call('GET', '/auth/me', { token: tDiak });
@@ -149,6 +183,11 @@ async function main() {
   record(15, 'Ismételt kitöltés jobb eredménnyel (100%)', '+40 XP (a különbség)',
     `${r.data?.result?.percentage}%, +${r.data?.gainedXp} XP`, r.data?.gainedXp === 40);
 
+  // 22. Más oktató kvízének törlése
+  r = await call('DELETE', `/quizzes/${quizId}`, { token: tB });
+  const megvan = await call('GET', `/quizzes/${quizId}`, { token: tA });
+  record(22, 'Más oktató kvízének törlése', '403, a kvíz megmarad', `${r.status}, a kvíz ${megvan.status === 200 ? 'megmaradt' : 'törlődött'}`, r.status === 403 && megvan.status === 200);
+
   // Takarítás: kvíz törlése (XP-visszavonással) és tananyag törlése
   r = await call('DELETE', `/quizzes/${quizId}`, { token: tA });
   const me3 = await call('GET', '/auth/me', { token: tDiak });
@@ -163,7 +202,7 @@ async function main() {
   console.table(results.sort((a, b) => key(a.nr) - key(b.nr)).map(x => ({
     'Sz.': x.nr, 'Tesztelt funkció': x.name, 'Elvárt': x.expected, 'Tényleges': x.actual, 'Eredmény': x.ok ? 'Sikeres' : 'SIKERTELEN'
   })));
-  console.log('\nA felületi teszteseteket (17–19.) a client mappában lévő feluletTeszt.mjs futtatja.');
+  console.log('\nA felületi teszteseteket (17–19. és 21.) a client mappában lévő feluletTeszt.mjs futtatja.');
   console.log(`\nA teszt három felhasználót hozott létre (apiteszt_*_${ts}@teszt.hu). Ezeket törölheted az adatbázisból (pl. MongoDB Atlas → Collections → users).`);
 }
 

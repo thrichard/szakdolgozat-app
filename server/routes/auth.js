@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
 
@@ -9,9 +10,19 @@ const router = express.Router();
 // Az e-mail-címet egységesen, kisbetűsen kezeljük (a modell is így tárolja)
 const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
 
+// Az oktatói meghívókód ellenőrzése. A kódot a szerver a .env fájl TEACHER_INVITE_CODE változójából olvassa;
+// az összehasonlítás állandó idejű, hogy a válaszidőből ne lehessen a kódra következtetni.
+const checkInviteCode = (given) => {
+  const expected = process.env.TEACHER_INVITE_CODE;
+  if (!expected || typeof given !== 'string') return false;
+  const a = crypto.createHash('sha256').update(given.trim()).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+};
+
 router.post('/register', async (req, res) => {
   try {
-    const { username, password, role } = req.body;
+    const { username, password, role, inviteCode } = req.body;
     const email = normalizeEmail(req.body.email);
 
     if (typeof username !== 'string' || typeof password !== 'string' || !username || !email || !password) {
@@ -24,6 +35,21 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ message: 'A jelszó legalább 6 karakter legyen.' });
     }
 
+    // A szerepkört nem fogadjuk el ellenőrzés nélkül: a nyilvános regisztráció hallgatói fiókot hoz létre,
+    // oktatói fiók csak érvényes meghívókóddal jöhet létre.
+    const requestedRole = role === undefined || role === null || role === '' ? 'student' : role;
+    if (!['student', 'teacher'].includes(requestedRole)) {
+      return res.status(400).json({ message: 'Érvénytelen szerepkör.' });
+    }
+    if (requestedRole === 'teacher') {
+      if (!process.env.TEACHER_INVITE_CODE) {
+        return res.status(403).json({ message: 'Oktatói regisztráció jelenleg nem engedélyezett. Kérj fiókot a rendszer üzemeltetőjétől.' });
+      }
+      if (!checkInviteCode(inviteCode)) {
+        return res.status(403).json({ message: 'Érvénytelen oktatói meghívókód.' });
+      }
+    }
+
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ message: 'Ez az e-mail már foglalt.' });
@@ -33,7 +59,7 @@ router.post('/register', async (req, res) => {
       username,
       email,
       password,
-      role: role || 'student'
+      role: requestedRole
     });
 
     await newUser.save();

@@ -10,7 +10,7 @@
 //   $env:HEADED=1; node feluletTeszt.mjs   (látható böngészővel, PowerShell)
 
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const FRONT = process.env.FRONT || 'http://localhost:5173';
@@ -21,6 +21,17 @@ const PASS = 'Teszt1234';
 // A képernyőképek a projekt főmappájába kerülnek, hogy a Vite fájlfigyelője ne zavarodjon össze
 const SHOTS = fileURLToPath(new URL('../teszt-kepernyokepek/', import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
+
+// Az oktatói meghívókódot a server/.env fájlból olvassuk (vagy a TEACHER_INVITE_CODE környezeti változóból)
+function readInviteCode() {
+  if (process.env.TEACHER_INVITE_CODE) return process.env.TEACHER_INVITE_CODE;
+  try {
+    const env = readFileSync(new URL('../server/.env', import.meta.url), 'utf8');
+    const m = env.match(/^\s*TEACHER_INVITE_CODE\s*=\s*(.*)$/m);
+    return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
+  } catch { return ''; }
+}
+const INVITE = readInviteCode();
 
 const results = [];
 const record = (nr, name, expected, actual, ok) => results.push({ nr, name, expected, actual, ok });
@@ -59,7 +70,9 @@ async function main() {
   const diakEmail = `feluletteszt_diak_${ts}@teszt.hu`;
   const tanarEmail = `feluletteszt_tanar_${ts}@teszt.hu`;
   await api('POST', '/auth/register', { body: { username: 'Felulet Diak', email: diakEmail, password: PASS, role: 'student' } });
-  await api('POST', '/auth/register', { body: { username: 'Felulet Tanar', email: tanarEmail, password: PASS, role: 'teacher' } });
+  if (!INVITE) { console.error('Hiányzik a TEACHER_INVITE_CODE a server/.env fájlból (lásd .env.example).'); process.exit(1); }
+  const tanarReg = await api('POST', '/auth/register', { body: { username: 'Felulet Tanar', email: tanarEmail, password: PASS, role: 'teacher', inviteCode: INVITE } });
+  if (tanarReg.status !== 201) { console.error(`Az oktatói tesztfiók nem jött létre (${tanarReg.status}: ${tanarReg.data?.message ?? ''}). Egyezik a meghívókód, és újraindítottad a backendet?`); process.exit(1); }
 
   const browser = await chromium.launch({ headless: HEADLESS });
   let quizId = null;
@@ -96,7 +109,8 @@ async function main() {
     await page.goto(`${FRONT}/quizzes`);
     const link = page.locator(`a[href="/quiz/${quizId}"]`);
     await link.waitFor({ timeout: 15000 });
-    const quiz = await api('GET', `/quizzes/${quizId}`, { token });
+    // A helyes válaszokat csak a kvíz tulajdonosa kapja meg, ezért a tesztkvízt az oktatói tokennel kérjük le
+    const quiz = await api('GET', `/quizzes/${quizId}`, { token: tanarToken });
     const questions = quiz.data?.questions || [];
 
     await page.evaluate(() => { window.__nincsUjratoltes = true; });   // ha az oldal újratöltődik, ez elvész

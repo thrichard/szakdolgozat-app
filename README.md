@@ -21,7 +21,7 @@ A Szakdolgozat Portál egy MERN stack (MongoDB, Express, React, Node.js) alapú 
 ## Főbb funkciók
 
 ### Hallgatói szerepkör
-- Regisztráció és bejelentkezés, JWT alapú munkamenet.
+- Regisztráció és bejelentkezés, JWT alapú munkamenet (a nyilvános regisztráció hallgatói fiókot hoz létre).
 - Szemeszter Térkép: a 14 hetes kurzus tananyagai heti bontásban, idővonalon.
 - Tananyagok megtekintése szintaxiskiemeléssel formázott C nyelvű kódpéldákkal.
 - Kvízek kitöltése kérdésenként haladó felületen, azonnali kiértékeléssel.
@@ -32,7 +32,9 @@ A Szakdolgozat Portál egy MERN stack (MongoDB, Express, React, Node.js) alapú 
 - Tananyagok létrehozása, szerkesztése és törlése a kurzus heteihez rendelve.
 - Kvízek összeállítása, valamint a saját kvízek szerkesztése és törlése a „Kvízeim kezelése” oldalon (törléskor a kvízért kapott XP visszavonásra kerül).
 - A hallgatói eredmények összesített megtekintése.
-- Tulajdonos-ellenőrzés: a tananyagokat és a kvízeket csak a létrehozó oktató módosíthatja.
+- Oktatói fiók csak a szerveren beállított meghívókóddal (`TEACHER_INVITE_CODE`) regisztrálható.
+- Tulajdonos-ellenőrzés: a tananyagokat és a kvízeket csak a létrehozó oktató módosíthatja és törölheti.
+- A kvíz helyes válaszai nem kerülnek a hallgató böngészőjébe, a kiértékelés a szerveren történik.
 
 ## Mappaszerkezet
 
@@ -104,15 +106,15 @@ A környezeti változók leírását, a MongoDB Atlas beállítását, a tartal�
 
 ## Tesztelés
 
-- **API-tesztek:** a főmappában `node apiTeszt.mjs` (futó backend mellett). A szkript a hitelesítést, a jogosultság-ellenőrzést, a kvízkiértékelést, az XP-rendszert és az adatbázishiba kezelését vizsgálja.
-- **Felületi tesztek:** a `client` mappában `node feluletTeszt.mjs` (futó backend és frontend mellett; első alkalommal `npm install -D playwright` és `npx playwright install chromium` szükséges). A szkript a bejelentkezés utáni átirányítást, az XP megjelenítését és a mobilnézetet ellenőrzi.
+- **API-tesztek:** a főmappában `node apiTeszt.mjs` (futó backend mellett). A szkript a hitelesítést, az oktatói meghívókódot, a jogosultság-ellenőrzést, a helyes válaszok elrejtését, a kvízkiértékelést, az XP-rendszert és az adatbázishiba kezelését vizsgálja. A tesztfiókokhoz a `server/.env` fájlban megadott `TEACHER_INVITE_CODE` értéket használja.
+- **Felületi tesztek:** a `client` mappában `node feluletTeszt.mjs` (futó backend és frontend mellett; első alkalommal `npm install -D playwright` és `npx playwright install chromium` szükséges). A szkript a bejelentkezés utáni átirányítást, az XP megjelenítését, a mobilnézetet és a kvízkezelő felületet ellenőrzi.
 
 A tesztesetek és eredményeik összesítése a szakdolgozat 7.4. alfejezetében található.
 
 ## Ismert korlátok
 
-- A regisztráció során a szerepkört a kliens adja meg, így oktatói fiók ellenőrzés nélkül is létrehozható.
-- A kvíz lekérésekor a helyes válaszok indexe is a kliensre kerül.
-- A kvízeket API-szinten bármely oktatói fiók törölheti (a felület csak a saját kvízek törlését kínálja fel).
+- Az oktatói meghívókód egyetlen, közös kód; oktatónkénti meghívás vagy adminisztrátori jóváhagyás nincs.
+- A tesztszkripteket kézzel kell indítani, és a valódi adatbázison futnak; egységtesztek és folyamatos integráció (CI) nincs.
+- A böngészőben nem futtatható kód: a C nyelvű kódpéldák csak olvashatók.
 
 A korlátok részletes leírását és a javasolt megoldásokat a szakdolgozat 8.2. alfejezete tartalmazza.

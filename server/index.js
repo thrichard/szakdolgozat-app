@@ -25,6 +25,9 @@ if (missing.length > 0) {
   console.error(`A server/.env fájlból hiányzik: ${missing.join(', ')}. Töltsd ki a .env.example alapján.`);
   process.exit(1);
 }
+if (!process.env.TEACHER_INVITE_CODE) {
+  console.warn('Megjegyzés: a TEACHER_INVITE_CODE nincs megadva a .env fájlban, ezért oktatói regisztráció nem lehetséges (a bemutató tanár az npm run seed paranccsal hozható létre).');
+}
 
 // Útválasztók (Routes) importálása
 const authRoutes = require('./routes/auth');

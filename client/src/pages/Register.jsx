@@ -7,6 +7,7 @@ function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('student');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false); // Állapot a töltéshez
   const navigate = useNavigate();
@@ -25,7 +26,13 @@ function Register() {
       const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), email: email.trim(), password, role })
+        body: JSON.stringify({
+          username: username.trim(),
+          email: email.trim(),
+          password,
+          role,
+          ...(role === 'teacher' ? { inviteCode: inviteCode.trim() } : {})
+        })
       });
 
       const data = await response.json();
@@ -123,6 +130,23 @@ function Register() {
               </div>
             </div>
           </div>
+
+          {/* Oktatói fiók csak meghívókóddal hozható létre (a szerver ellenőrzi) */}
+          {role === 'teacher' && (
+            <div>
+              <label className="block text-gray-500 text-xs font-bold uppercase tracking-wider mb-2 ml-1">Oktatói meghívókód</label>
+              <input 
+                type="text" 
+                placeholder="A tanszéktől kapott kód"
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all duration-200 font-medium text-gray-800"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                required
+                autoComplete="off"
+              />
+              <p className="text-xs text-gray-400 mt-1 ml-1">Oktatói fiók csak érvényes meghívókóddal hozható létre.</p>
+            </div>
+          )}
 
           <button 
             type="submit" 

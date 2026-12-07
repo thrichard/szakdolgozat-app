@@ -50,7 +50,7 @@ router.post('/', authMiddleware, async (req, res) => {
 // 2. Összes kvíz lekérdezése
 router.get('/', authMiddleware, async (req, res) => {
   try {
-    const quizzes = await Quiz.find().populate('teacherId', 'username').sort({weekNumber: 1, createdAt: -1 });
+    const quizzes = await Quiz.find().select('-questions').populate('teacherId', 'username').sort({weekNumber: 1, createdAt: -1 });
     res.status(200).json(quizzes);
   } catch (err) {
     res.status(500).json({ message: 'Szerverhiba az adatok lekérdezésekor.', error: 'Szerverhiba az adatok lekérdezésekor.' });
@@ -60,10 +60,19 @@ router.get('/', authMiddleware, async (req, res) => {
 // 3. Egy konkrét kvíz lekérdezése
 router.get('/:id', authMiddleware, async (req, res) => {
   try {
-    const quiz = await Quiz.findById(req.params.id).populate('teacherId', 'username');
+    const quiz = await Quiz.findById(req.params.id).select('-questions').populate('teacherId', 'username');
     if (!quiz) return res.status(404).json({ message: 'A kért kvíz nem található.' });
-    const questions = await Question.find({ quizId: req.params.id });
-    res.status(200).json({ quiz, questions });
+    const questions = await Question.find({ quizId: req.params.id }).sort({ _id: 1 });
+
+    // A helyes válasz indexét csak a kvíz tulajdonosa (a szerkesztéshez) kapja meg.
+    // A hallgatók a kérdést és a válaszlehetőségeket látják, a kiértékelés a szerveren történik.
+    const ownerId = quiz.teacherId && quiz.teacherId._id ? quiz.teacherId._id.toString() : String(quiz.teacherId);
+    const isOwner = req.user.role === 'teacher' && ownerId === req.user.id;
+    const visibleQuestions = isOwner
+      ? questions
+      : questions.map(q => ({ _id: q._id, quizId: q.quizId, questionText: q.questionText, options: q.options }));
+
+    res.status(200).json({ quiz, questions: visibleQuestions });
   } catch (err) {
     res.status(500).json({ message: 'Szerverhiba a kvíz betöltésekor.', error: 'Szerverhiba a kvíz betöltésekor.' });
   }
@@ -109,7 +118,8 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     const quiz = await Quiz.findById(req.params.id);
     if (!quiz) return res.status(404).json({ message: 'A kvíz nem található.' });
 
-    if (req.user.role !== 'teacher') {
+    // Kvízt csak a létrehozó oktató törölhet (ugyanúgy, mint a módosításnál)
+    if (req.user.role !== 'teacher' || quiz.teacherId.toString() !== req.user.id) {
       return res.status(403).json({ message: 'Nincs jogosultságod ezt a kvízt törölni.' });
     }
 
@@ -171,7 +181,7 @@ router.post('/:id/submit', authMiddleware, async (req, res) => {
     }
     const quiz = await Quiz.findById(req.params.id);
     if (!quiz) return res.status(404).json({ message: 'A kért kvíz nem található.' });
-    const questions = await Question.find({ quizId: req.params.id });
+    const questions = await Question.find({ quizId: req.params.id }).sort({ _id: 1 });
     if (questions.length === 0) {
       return res.status(400).json({ message: 'Ehhez a kvízhez nem tartoznak kérdések.' });
     }
